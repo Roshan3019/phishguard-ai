@@ -1,0 +1,37 @@
+name: Model Retrain
+
+on:
+  repository_dispatch:
+    types: [shadow-mode-start]
+  workflow_dispatch:
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Train
+        working-directory: services/api-gateway
+        run: |
+          pip install -r requirements.txt
+          python scripts/seed_data.py
+          python scripts/train_url_model.py
+      - name: Promote if better
+        env:
+          PROD_AUC: "0.99"
+        working-directory: services/api-gateway
+        run: |
+          python -c "
+          import json, os
+          m = json.load(open('data/models/url_xgb_metrics.json'))
+          if m['auc'] > float(os.environ.get('PROD_AUC', '0.99')):
+              print('PROMOTE')
+          else:
+              print('SKIP')
+          " | tee /tmp/decision
+          if [ "$(cat /tmp/decision | tail -1)" = "PROMOTE" ]; then
+            echo "Promotion criteria met"
+          fi

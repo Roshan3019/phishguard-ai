@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: phish
+      POSTGRES_PASSWORD: phish
+      POSTGRES_DB: phish
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phish"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis:    { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql+psycopg2://phish:phish@postgres:5432/phish
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: dev-secret-change-me
+      LOG_LEVEL: INFO
+      ENVIRONMENT: development
+      # Point at the same paths the trainer writes to (inside the shared volume)
+      URL_MODEL_PATH: /app/data/models/url_xgb.joblib
+      URL_VECTORIZER_PATH: /app/data/models/url_vectorizer.joblib
+      EMAIL_MODEL_PATH: /app/data/models/email_lr.joblib
+    ports: ["8000:8000"]
+    volumes:
+      - model-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
+      interval: 10s
+      retries: 5
+
+  dashboard:
+    build:
+      context: ./services/dashboard
+      dockerfile: Dockerfile
+    depends_on:
+      - api-gateway
+    ports: ["5173:80"]
+    environment:
+      API_BASE: http://api-gateway:8000
+
+  # One-shot trainer: writes models into the shared model-data volume,
+  # then exits. The api-gateway container (sharing the same volume) will
+  # pick them up on its next request.
+  trainer:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    depends_on:
+      - api-gateway
+    environment:
+      PYTHONPATH: /app
+    volumes:
+      - model-data:/app/data
+    # Run as the same UID as api-gateway (1000) so the volume stays writable
+    user: "1000:1000"
+    # Seed → train URL → seed emails → train email. Then keep container alive
+    # so users can re-trigger via `make train` which `docker compose exec`s in.
+    command: >
+      bash -c "
+        echo '--- seeding URLs ---' &&
+        python scripts/seed_data.py &&
+        echo '--- training URL model ---' &&
+        python scripts/train_url_model.py &&
+        echo '--- seeding emails ---' &&
+        python scripts/seed_emails.py &&
+        echo '--- training email model ---' &&
+        python scripts/train_email_model.py &&
+        echo '--- DONE — models in /app/data/models/ ---' &&
+        ls -la /app/data/models/ &&
+        tail -f /dev/null
+      "
+
+volumes:
+  pgdata:
+  model-data:

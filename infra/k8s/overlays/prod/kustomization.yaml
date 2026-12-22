@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: phish-prod
+resources:
+  - ../../base
+namePrefix: prod-
+images:
+  - name: ghcr.io/phishguard/phishing-api
+    newName: ghcr.io/phishguard/phishing-api
+    newTag: prod-1.0.0
+configMapGenerator:
+  - name: inference-api-config
+    literals:
+      - ENVIRONMENT=production
+      - LOG_LEVEL=WARNING
+      - MODEL_THRESHOLD_URL=0.6
+secretGenerator:
+  - name: inference-api-secrets
+    literals:
+      - database-url=REPLACE_ME_VAULT
+      - jwt-secret=REPLACE_ME_VAULT

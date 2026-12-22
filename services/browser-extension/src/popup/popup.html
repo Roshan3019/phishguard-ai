@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PhishGuard</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; min-width: 320px; margin: 0; padding: 16px; background: #1a1a1a; color: #eee; }
+    h1 { font-size: 16px; margin: 0 0 12px; }
+    .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #333; }
+    .ok { color: #66bb6a; }
+    .bad { color: #ef5350; }
+    button { width: 100%; margin-top: 12px; padding: 8px; background: #1976d2; color: white; border: 0; border-radius: 4px; cursor: pointer; font: inherit; }
+  </style>
+</head>
+<body>
+  <h1>🛡️ PhishGuard</h1>
+  <div class="row"><span>Status</span><span class="ok" id="status">Active</span></div>
+  <div class="row"><span>Cached verdicts</span><span id="cache">0</span></div>
+  <div class="row"><span>Model</span><span>URL v1.0</span></div>
+  <button id="check">Check current page</button>
+  <script src="popup.js"></script>
+</body>
+</html>

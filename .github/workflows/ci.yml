@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test-api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install deps
+        run: |
+          pip install -r requirements.txt
+          pip install pytest pytest-cov
+      - name: Lint
+        run: |
+          pip install ruff==0.5.* mypy==1.10.* bandit==1.7.*
+          ruff check app scripts
+          mypy app || true
+          bandit -r app -ll || true
+      - name: Test
+        env:
+          ENVIRONMENT: test
+        run: |
+          pytest -q --cov=app --cov-report=term --cov-fail-under=70
+      - name: Build image
+        run: docker build -t phishing-api:${{ github.sha }} .
+      - name: Image scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: phishing-api:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+
+  test-dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npm run build

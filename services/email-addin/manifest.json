@@ -1,0 +1,22 @@
+{
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "name": "PhishGuard for Outlook",
+  "description": "Real-time phishing risk assessment for every email you open.",
+  "icons": [
+    { "size": 32, "src": "icon-32.png" },
+    { "size": 64, "src": "icon-64.png" },
+    { "size": 128, "src": "icon-128.png" }
+  ],
+  "permissions": [
+    "ReadItem",
+    "ReadWriteItem",
+    "Profile.Read"
+  ],
+  "ruleCollections": [
+    {
+      "id": "phishguardRules",
+      "displayName": "PhishGuard"
+    }
+  ]
+}

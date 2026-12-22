@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-api
+  labels: { app: inference-api }
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: inference-api }
+  template:
+    metadata:
+      labels: { app: inference-api }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: inference-api
+          image: ghcr.io/phishguard/phishing-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - secretRef: { name: inference-api-secrets }
+            - configMapRef: { name: inference-api-config }
+          env:
+            - { name: DATABASE_URL, valueFrom: { secretKeyRef: { name: inference-api-secrets, key: database-url } } }
+            - { name: REDIS_URL, value: "redis://redis:6379/0" }
+            - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: inference-api-secrets, key: jwt-secret } } }
+          resources:
+            requests: { cpu: "500m", memory: "512Mi" }
+            limits:   { cpu: "1",    memory: "1Gi" }
+          readinessProbe: { httpGet: { path: /readyz, port: 8000 }, initialDelaySeconds: 5,  periodSeconds: 5 }
+          livenessProbe:  { httpGet: { path: /healthz, port: 8000 }, initialDelaySeconds: 15, periodSeconds: 10 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-api
+spec:
+  selector: { app: inference-api }
+  ports:
+    - { name: http, port: 80, targetPort: 8000 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: inference-api-hpa }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: inference-api }
+  minReplicas: 3
+  maxReplicas: 30
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } }
+    - type: Resource
+      resource: { name: memory, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: inference-api-pdb }
+spec:
+  minAvailable: 2
+  selector: { matchLabels: { app: inference-api } }
