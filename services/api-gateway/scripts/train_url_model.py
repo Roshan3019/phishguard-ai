@@ -13,16 +13,15 @@ import json
 import os
 import sys
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score, classification_report, f1_score, precision_score,
     recall_score, roc_auc_score,
 )
-from sklearn.model_selection import GroupKFold, train_test_split
+from sklearn.model_selection import GroupKFold
 from xgboost import XGBClassifier
 
 # import feature extractor (shared with serving)
