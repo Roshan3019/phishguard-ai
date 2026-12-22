@@ -36,7 +36,7 @@ jobs:
       - name: Build image
         run: docker build -t phishing-api:${{ github.sha }} .
       - name: Image scan
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: phishing-api:${{ github.sha }}
           severity: CRITICAL,HIGH
@@ -53,6 +53,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm run build
