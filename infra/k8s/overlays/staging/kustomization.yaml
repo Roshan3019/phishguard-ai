@@ -9,7 +9,7 @@ patchesStrategicMerge:
 images:
   - name: ghcr.io/phishguard/phishing-api
     newName: ghcr.io/phishguard/phishing-api
-    newTag: staging-1.0.0
+    newTag: b0032698a00bc234e8bef9ae8a9a20618cf3b9db
 configMapGenerator:
   - name: inference-api-config
     literals:
